@@ -1,0 +1,6 @@
+.Entrar, .Extras input[type=range] { display: none; }
+.Tela { padding: calc(1rem + env(safe-area-inset-top)) 1rem 22rem; }
+.Estante { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; }
+.Barra { padding: .6rem .75rem calc(.6rem + env(safe-area-inset-bottom)); }
+.PainelFormato { position: static; }
+.PainelFormato .Janela { left: 8px; right: 8px; width: auto; }

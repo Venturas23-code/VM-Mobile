@@ -1,0 +1,3 @@
+{"appId":"com.venturas.vm","appName":"VM","webDir":"dist",
+"server":{"cleartext":true},"android":{"allowMixedContent":true},
+"plugins":{"CapacitorHttp":{"enabled":true}}}
