@@ -55,7 +55,9 @@ async function pesquisar(termo) {
     const [titulo, meta = []] = achar(item.flexColumns, 'runs');
     if (!videoId || !titulo) return [];
     const tempo = meta.at(-1)?.text.split(':').reduce((t, n) => t * 60 + Number(n), 0);
-    return [musica(videoId, titulo[0].text, meta[0]?.text || '', tempo || null)];
+    const capa = achar(item.thumbnail, 'thumbnails')[0]?.at(-1)?.url.replace(/=w\d+-h\d+.*$/, '=w1200-h1200-l90-rj');
+    const m = musica(videoId, titulo[0].text, meta[0]?.text || '', tempo || null);
+    return [capa ? { ...m, capa, thumbnail: capa, thumbnail_mini: capa } : m];
   });
 }
 
@@ -136,7 +138,13 @@ async function BaixarClipe(m, { container, video }) {
   // capa: converte para PNG, recorta o quadrado central e embute
   if (container !== 'webm') args.push('--embed-thumbnail', '--convert-thumbnails', 'png',
     '--ppa', `ThumbnailsConvertor+ffmpeg_o:-vf crop="'min(iw,ih)':'min(iw,ih)'"`);
-  await Yt.download({ url, args: [...args, '--embed-metadata'], nome: `${m.artist} - ${m.title}` });
+  const capa = m.capa || (await pesquisar(`${m.title} ${m.artist}`).catch(() => [])).find((x) => x.capa)?.capa;
+  let dados;
+  if (capa && container !== 'webm') {
+    const i = await info(url);
+    dados = JSON.stringify({ ...i, title: m.title, artist: m.artist, artists: [m.artist], thumbnail: capa, thumbnails: [{ id: 'capa', url: capa }] });
+  }
+  await Yt.download({ url, dados, args: [...args, '--embed-metadata'], nome: `${m.artist} - ${m.title}` });
   return { cancelado: false };
   } finally { clearInterval(relogio); }
 }
