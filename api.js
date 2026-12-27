@@ -91,24 +91,27 @@ async function extrair(url, q) {
 
 const buscarMusicas = async (termo) => (lista = await pesquisar(termo));
 const buscarVideoMusica = (t, a) => lembrar(`clipe|${t}|${a}`, () => procurarClipe(t, a));
-const fluxo = (url, q) => lembrar(`${q}|${url}`, () => extrair(url, q));
-
-// enquanto uma música abre, já prepara a próxima da lista
-async function preparar(m) {
-  if (!m) return;
-  const q = localStorage.getItem('qualidade');
-  const url = q === 'sem' ? m.url : (await buscarVideoMusica(m.title, m.artist))[0]?.url;
-  if (url) await fluxo(url, q);
+// limita as recuperações: sem isso o player tenta para sempre
+const pedidos = new Map();
+function avisar(texto) {
+  const d = document.createElement('div');
+  d.textContent = texto;
+  d.style.cssText = 'position:fixed;top:40px;left:12px;right:12px;z-index:99;padding:12px;background:#000e;color:#fff;border-radius:8px;font-size:13px';
+  document.body.append(d);
+  setTimeout(() => d.remove(), 15000);
 }
-let atual = '';
 async function StreamVideo(url, q) {
-  // pedir a mesma faixa de novo significa que o link falhou
-  if (atual === url) cache.delete(`${q}|${url}`);
-  atual = url;
-  const res = await fluxo(url, q);
-  const clipes = await Promise.all(lista.map((m) => cache.get(`clipe|${m.title}|${m.artist}`)?.valor?.catch(() => [])));
-  const pos = lista.findIndex((m, n) => m.url === url || clipes[n]?.[0]?.url === url);
-  if (pos >= 0) preparar(lista[pos + 1]).catch(() => {});
+  const chave = `${q}|${url}`;
+  const p = pedidos.get(chave);
+  const vezes = p && Date.now() - p.quando < 60000 ? p.vezes + 1 : 1;
+  pedidos.set(chave, { vezes, quando: p && vezes > 1 ? p.quando : Date.now() });
+  const res = await extrair(url, q);
+  if (vezes > 1) {
+    // mostra o motivo da falha para diagnosticar
+    const r = await fetch(res.url_audio, { headers: { Range: 'bytes=0-1' } }).catch((e) => ({ status: e.message }));
+    avisar(`Falha no player (tentativa ${vezes - 1}). Resposta do áudio: ${r.status}`);
+  }
+  if (vezes > 3) throw new Error('A mídia não toca neste aparelho');
   return res;
 }
 
