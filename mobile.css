@@ -33,3 +33,29 @@ body { -webkit-tap-highlight-color: transparent; }
 .Manutencao { margin-top: .75rem; }
 .Manutencao span { flex-basis: 100%; }
 .Manutencao button { min-height: 40px; padding: .4rem .9rem; }
+
+/* barra compacta */
+.Tela { padding-bottom: 15rem; }
+.Barra { gap: .25rem; padding: .5rem .75rem calc(.5rem + env(safe-area-inset-bottom)); }
+.Barra img { width: 2.75rem; height: 2.75rem; }
+.Controle { width: 40px; height: 40px; }
+.Controle.principal { width: 48px; height: 48px; }
+.Controle svg { width: 22px; height: 22px; }
+.Extras .Modo { min-height: 34px; padding: .25rem .75rem; font-size: .75rem; }
+.Visualizer { height: 28px; }
+
+/* vendo o clipe: só controles, progresso e voltar */
+.cinema .Barra { flex-direction: row; align-items: center; gap: .5rem; border-radius: 0; }
+.cinema .Faixa, .cinema .Visualizer, .cinema .Extras > :not(:last-child) { display: none; }
+.cinema .Centro { flex: 1; min-width: 0; gap: 0; }
+.cinema .Extras { flex: none; }
+
+@media (orientation: landscape) {
+  .Barra, .cinema .Barra { flex-direction: row; align-items: center; padding: .25rem max(.75rem, env(safe-area-inset-right)) .25rem max(.75rem, env(safe-area-inset-left)); }
+  .Faixa, .Visualizer { display: none !important; }
+  .Centro { flex: 1; min-width: 0; flex-direction: row; gap: .75rem; }
+  .Botoes { gap: .5rem; }
+  .Extras { max-width: 35%; }
+  .Controle, .Controle.principal { width: 36px; height: 36px; }
+  .Tela { padding-bottom: 5rem; }
+}
