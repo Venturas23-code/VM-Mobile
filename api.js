@@ -34,7 +34,26 @@ const achar = (o, chave, saida = []) => {
   if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) k === chave ? saida.push(v) : achar(v, chave, saida);
   return saida;
 };
-const info = async (url, args = []) => JSON.parse((await Yt.run({ url, args: ['-J', '--no-playlist', ...args] })).out);
+// atualiza o yt-dlp uma vez por dia, como no desktop
+let atualizado = Promise.resolve();
+if (Date.now() - Number(localStorage.getItem('ytdlpEm') || 0) > 86400000) {
+  atualizado = Yt.atualizar().then(() => localStorage.setItem('ytdlpEm', Date.now())).catch(() => {});
+}
+const EXTRAS = ['--force-ipv4', '--remote-components', 'ejs:github'];
+// erro do YouTube: limpa o cache, atualiza e tenta mais uma vez
+async function comYtDlp(tarefa) {
+  await atualizado;
+  try {
+    return await tarefa();
+  } catch (e) {
+    if (!/403|forbidden|signature|nsig|challenge|requested format/i.test(e.message)) throw e;
+    await Yt.limparCache();
+    await Yt.atualizar().catch(() => {});
+    return tarefa();
+  }
+}
+const info = (url, args = []) => comYtDlp(async () =>
+  JSON.parse((await Yt.run({ url, args: ['-J', '--no-playlist', ...EXTRAS, ...args] })).out));
 
 async function pesquisar(termo) {
   const id = /(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/.exec(termo)?.[1];
@@ -57,7 +76,7 @@ async function pesquisar(termo) {
     const tempo = meta.at(-1)?.text.split(':').reduce((t, n) => t * 60 + Number(n), 0);
     const capa = achar(item.thumbnail, 'thumbnails')[0]?.at(-1)?.url.replace(/=w\d+-h\d+.*$/, '=w1200-h1200-l90-rj');
     const m = musica(videoId, titulo[0].text, meta[0]?.text || '', tempo || null);
-    return [capa ? { ...m, capa, thumbnail: capa, thumbnail_mini: capa } : m];
+    return [capa ? { ...m, capa, thumbnail: capa, thumbnail_mini: capa.replace('w1200-h1200', 'w226-h226') } : m];
   });
 }
 
@@ -107,6 +126,7 @@ async function StreamVideo(url, q) {
   const p = pedidos.get(chave);
   const vezes = p && Date.now() - p.quando < 60000 ? p.vezes + 1 : 1;
   pedidos.set(chave, { vezes, quando: p && vezes > 1 ? p.quando : Date.now() });
+  if (vezes > 1) await Yt.limparCache().catch(() => {});
   const res = await extrair(url, q);
   if (vezes > 1) {
     // mostra o motivo da falha para diagnosticar
@@ -133,18 +153,20 @@ async function BaixarClipe(m, { container, video }) {
   let url = m.url;
   if (video) url = (await buscarVideoMusica(m.title, m.artist))[0]?.url || url;
   const args = video
-    ? ['-f', 'bv*+ba/b', '-S', `vcodec:${video}`, '--merge-output-format', container]
-    : ['-x', '--audio-format', container, '--audio-quality', '0'];
+    ? ['-f', 'bv*+ba/b', '-S', `res:${localStorage.getItem('dlVideo') || '2160'},vcodec:${video}`, '--merge-output-format', container]
+    : ['-x', '--audio-format', container, '--audio-quality', localStorage.getItem('dlAudio') || '0'];
   // capa: converte para PNG, recorta o quadrado central e embute
   if (container !== 'webm') args.push('--embed-thumbnail', '--convert-thumbnails', 'png',
     '--ppa', `ThumbnailsConvertor+ffmpeg_o:-vf crop="'min(iw,ih)':'min(iw,ih)'"`);
   const capa = m.capa || (await pesquisar(`${m.title} ${m.artist}`).catch(() => [])).find((x) => x.capa)?.capa;
-  let dados;
-  if (capa && container !== 'webm') {
-    const i = await info(url);
-    dados = JSON.stringify({ ...i, title: m.title, artist: m.artist, artists: [m.artist], thumbnail: capa, thumbnails: [{ id: 'capa', url: capa }] });
-  }
-  await Yt.download({ url, dados, args: [...args, '--embed-metadata'], nome: `${m.artist} - ${m.title}` });
+  await comYtDlp(async () => {
+    let dados;
+    if (capa && container !== 'webm') {
+      const i = await info(url);
+      dados = JSON.stringify({ ...i, title: m.title, artist: m.artist, artists: [m.artist], thumbnail: capa, thumbnails: [{ id: 'capa', url: capa }] });
+    }
+    await Yt.download({ url, dados, pasta: localStorage.getItem('pasta'), args: [...args, ...EXTRAS, '--embed-metadata'], nome: `${m.artist} - ${m.title}` });
+  });
   return { cancelado: false };
   } finally { clearInterval(relogio); }
 }
@@ -152,6 +174,7 @@ async function BaixarClipe(m, { container, video }) {
 const versao = async () => ({ ...(await Yt.versao()), origem: 'app', cache: 0 });
 window.YTapi = {
   buscarMusicas, buscarVideoMusica, StreamVideo, BaixarClipe,
+  escolherPasta: () => Yt.escolherPasta(),
   EntrarYoutube() {}, atualizarPresenca() {},
   infoYtDlp: versao,
   atualizarYtDlp: async () => { await Yt.atualizar(); return versao(); },

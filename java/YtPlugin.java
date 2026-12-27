@@ -1,6 +1,11 @@
 package com.venturas.vm;
 
+import android.app.Activity;
 import android.content.ContentValues;
+import android.content.Intent;
+import android.provider.DocumentsContract;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.annotation.ActivityCallback;
 import android.net.Uri;
 import android.provider.MediaStore;
 import com.getcapacitor.*;
@@ -32,6 +37,7 @@ public class YtPlugin extends Plugin {
 
   private synchronized void iniciar() throws Exception {
     if (pronto) return;
+    System.setProperty("java.net.preferIPv4Stack", "true");
     YoutubeDL.getInstance().init(getContext());
     FFmpeg.getInstance().init(getContext());
     pronto = true;
@@ -70,7 +76,14 @@ public class YtPlugin extends Plugin {
       for (File f : pasta.listFiles()) {
         ContentValues v = new ContentValues();
         v.put(MediaStore.Downloads.DISPLAY_NAME, f.getName());
-        Uri uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+        Uri uri;
+        String destino = call.getString("pasta");
+        if (destino == null) uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+        else {
+          Uri arvore = Uri.parse(destino);
+          Uri dir = DocumentsContract.buildDocumentUriUsingTree(arvore, DocumentsContract.getTreeDocumentId(arvore));
+          uri = DocumentsContract.createDocument(getContext().getContentResolver(), dir, "application/octet-stream", f.getName());
+        }
         try (OutputStream o = getContext().getContentResolver().openOutputStream(uri)) { Files.copy(f.toPath(), o); }
         f.delete();
       }
@@ -78,6 +91,19 @@ public class YtPlugin extends Plugin {
       if (json != null) json.delete();
       return new JSObject();
     });
+  }
+
+  @PluginMethod public void escolherPasta(PluginCall call) {
+    startActivityForResult(call, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "pastaEscolhida");
+  }
+
+  @ActivityCallback private void pastaEscolhida(PluginCall call, ActivityResult r) {
+    if (call == null) return;
+    if (r.getResultCode() != Activity.RESULT_OK) { call.reject("cancelado"); return; }
+    Uri u = r.getData().getData();
+    getContext().getContentResolver().takePersistableUriPermission(u,
+        Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+    call.resolve(new JSObject().put("uri", u.toString()).put("nome", u.getLastPathSegment()));
   }
 
   @PluginMethod public void versao(PluginCall call) {
@@ -124,14 +150,20 @@ public class YtPlugin extends Plugin {
       for (String l; (l = in.readLine()) != null && !l.isEmpty();)
         if (l.toLowerCase().startsWith("range:")) ini = Long.parseLong(l.split("=")[1].split("-")[0]);
       PluginCall fonte = fontes.get(id);
-      HttpURLConnection c = (HttpURLConnection) new URL(fonte.getString("url")).openConnection();
       JSONObject h = fonte.getObject("headers");
-      for (Iterator<String> k = h.keys(); k.hasNext();) {
-        String n = k.next();
-        if (!n.equalsIgnoreCase("Accept-Encoding")) c.setRequestProperty(n, h.getString(n));
+      HttpURLConnection c = null;
+      int status = 403;
+      // como no streamProxy.js: se der 403, tenta como o site do YouTube
+      for (int modo = 0; modo < 2 && status == 403; modo++) {
+        c = (HttpURLConnection) new URL(fonte.getString("url")).openConnection();
+        for (Iterator<String> k = h.keys(); k.hasNext();) {
+          String n = k.next();
+          if (!n.equalsIgnoreCase("Accept-Encoding")) c.setRequestProperty(n, h.getString(n));
+        }
+        if (modo == 1) c.setRequestProperty("Origin", "https://www.youtube.com");
+        c.setRequestProperty("Range", "bytes=" + ini + "-" + (ini + 10485759));
+        status = c.getResponseCode();
       }
-      c.setRequestProperty("Range", "bytes=" + ini + "-" + (ini + 10485759));
-      int status = c.getResponseCode();
       StringBuilder r = new StringBuilder("HTTP/1.1 " + status + " OK\r\nAccess-Control-Allow-Origin: *\r\nAccept-Ranges: bytes\r\nConnection: close\r\n");
       for (String n : new String[] { "Content-Type", "Content-Length", "Content-Range" })
         if (c.getHeaderField(n) != null) r.append(n).append(": ").append(c.getHeaderField(n)).append("\r\n");

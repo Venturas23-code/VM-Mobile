@@ -1,5 +1,10 @@
 name: APK Android
-on: [push, workflow_dispatch]
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -17,15 +22,27 @@ jobs:
           cd base/mobile
           npm install
           npm run android
-          
-      - name: Usar espelho do Maven Central
-        run: |
-          find . -name '*.gradle' -exec sed -i "s#mavenCentral()#maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }#g" {} +
-        working-directory: base/mobile
-      - name: Gerar o APK
-        run: ./gradlew assembleDebug
+          find android -name '*.gradle' -exec sed -i "s#mavenCentral()#maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }#g" {} +
+          VERSAO="1.0.${{ github.run_number }}"
+          [ "$GITHUB_REF_TYPE" = tag ] && VERSAO="${GITHUB_REF_NAME#v}"
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$VERSAO\"/" android/app/build.gradle
+      - name: Gerar o APK assinado
         working-directory: base/mobile/android
+        env:
+          CHAVE: ${{ secrets.KEYSTORE_BASE64 }}
+          SENHA: ${{ secrets.KEYSTORE_SENHA }}
+        run: |
+          echo "$CHAVE" | base64 -d > "$RUNNER_TEMP/vm.jks"
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/vm.jks" \
+            -Pandroid.injected.signing.store.password="$SENHA" \
+            -Pandroid.injected.signing.key.alias=vm \
+            -Pandroid.injected.signing.key.password="$SENHA"
+          cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/VM.apk"
       - uses: actions/upload-artifact@v4
-        with:
-          name: VM-apk
-          path: base/mobile/android/app/build/outputs/apk/debug/*.apk
+        with: { name: VM-apk, path: VM.apk }
+      - name: Publicar o Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" VM.apk --title "VM $GITHUB_REF_NAME" --generate-notes
