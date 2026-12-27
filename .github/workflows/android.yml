@@ -34,6 +34,8 @@ jobs:
           SENHA: ${{ secrets.KEYSTORE_SENHA }}
         run: |
           echo "$CHAVE" | base64 -d > "$RUNNER_TEMP/vm.jks"
+          echo "Tamanho do segredo: ${#CHAVE}"
+          keytool -list -keystore "$RUNNER_TEMP/vm.jks" -storepass "$SENHA" -alias vm
           ./gradlew assembleRelease \
             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/vm.jks" \
             -Pandroid.injected.signing.store.password="$SENHA" \
