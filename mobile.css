@@ -1,6 +1,32 @@
-.Entrar, .Extras input[type=range] { display: none; }
-.Tela { padding: calc(1rem + env(safe-area-inset-top)) 1rem 22rem; }
-.Estante { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; }
-.Barra { padding: .6rem .75rem calc(.6rem + env(safe-area-inset-bottom)); }
-.PainelFormato { position: static; }
-.PainelFormato .Janela { left: 8px; right: 8px; width: auto; }
+/* ===== layout de celular ===== */
+.Entrar, .Extras input[type=range], .Vinil, .Manutencao { display: none; }
+body { -webkit-tap-highlight-color: transparent; }
+.Tela { padding: calc(.75rem + env(safe-area-inset-top)) 1rem 19rem; }
+.Topo { display: block; padding: 0; border: 0; }
+.Topo h1 { font-size: 2rem; margin-bottom: .75rem; }
+.Busca { position: sticky; top: env(safe-area-inset-top); }
+.Busca input, .Busca button { min-height: 48px; border-radius: 12px; }
+
+/* lista em linhas, como num app de música */
+.Estante { display: flex; flex-direction: column; gap: .25rem; margin-top: 1rem; }
+.Disco { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: .75rem; align-items: center; padding: .4rem; border-radius: 10px; }
+.Disco:active, .Disco.ativo { background: var(--superficie); }
+.Capa { grid-row: span 2; margin: 0; width: 56px; }
+.Disco .Capa img { box-shadow: none !important; transform: none !important; border-radius: 6px; }
+.Disco strong { font-size: 1rem; }
+
+/* player fixo */
+.Barra { display: flex; flex-direction: column; align-items: stretch; gap: .5rem; border-top: 0; border-radius: 20px 20px 0 0; backdrop-filter: none; background: #1f1922f5; padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom)); }
+.Centro { display: flex; flex-direction: column; }
+.Botoes { justify-content: center; gap: 2rem; }
+.Controle { width: 48px; height: 48px; }
+.Controle.principal { width: 64px; height: 64px; }
+.Controle svg { width: 26px; height: 26px; }
+.Progresso input { height: 28px; }
+.Faixa span { animation: piscar 1.4s ease-in-out infinite alternate; }
+@keyframes piscar { to { opacity: .55; } }
+.Extras { flex-wrap: nowrap !important; justify-content: flex-start; overflow-x: auto; gap: .5rem; }
+.Extras .Modo { flex: none; white-space: nowrap; min-height: 40px; border-radius: 99px; }
+.PainelFormato .Janela { position: fixed; left: 8px; right: 8px; bottom: 5rem; width: auto; max-height: 60vh; }
+.PainelFormato fieldset button { min-height: 40px; padding: 4px 16px; }
+.Visualizer { height: 40px; }
