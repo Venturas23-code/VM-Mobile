@@ -53,6 +53,16 @@ public class YtPlugin extends Plugin {
       YoutubeDLRequest r = pedido(call);
       String nome = call.getString("nome").replaceAll("[\\\\/:*?\"<>|%]", "");
       r.addOption("-o", new File(pasta, nome + ".%(ext)s").getPath());
+      File json = null;
+      String dados = call.getString("dados");
+      if (dados != null) {
+        json = new File(getContext().getCacheDir(), UUID.randomUUID() + ".info.json");
+        Files.write(json.toPath(), dados.getBytes("UTF-8"));
+        r = new YoutubeDLRequest(Collections.emptyList());
+        for (Object a : call.getArray("args").toList()) r.addOption((String) a);
+        r.addOption("--load-info-json", json.getPath());
+        r.addOption("-o", new File(pasta, nome + ".%(ext)s").getPath());
+      }
       YoutubeDL.getInstance().execute(r, null, (p, eta, linha) -> {
         notifyListeners("progresso", new JSObject().put("p", p));
         return kotlin.Unit.INSTANCE;
@@ -65,6 +75,7 @@ public class YtPlugin extends Plugin {
         f.delete();
       }
       pasta.delete();
+      if (json != null) json.delete();
       return new JSObject();
     });
   }
