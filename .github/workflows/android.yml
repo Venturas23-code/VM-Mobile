@@ -28,14 +28,26 @@ jobs:
           [ "$GITHUB_REF_TYPE" = tag ] && VERSAO="${GITHUB_REF_NAME#v}"
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$VERSAO\"/" android/app/build.gradle
       - name: Gerar o APK assinado
+        id: signing
         working-directory: base/mobile/android
         env:
           CHAVE: ${{ secrets.KEYSTORE_BASE64 }}
           SENHA: ${{ secrets.KEYSTORE_SENHA }}
         run: |
-          echo "$CHAVE" | base64 -d > "$RUNNER_TEMP/vm.jks"
-          echo "Tamanho do segredo: ${#CHAVE}"
-          keytool -list -keystore "$RUNNER_TEMP/vm.jks" -storepass "$SENHA" -alias vm
+          if [[ -n "$CHAVE" && -n "$SENHA" ]]; then
+            echo "$CHAVE" | base64 -d > "$RUNNER_TEMP/vm.jks"
+            keytool -list -keystore "$RUNNER_TEMP/vm.jks" -storepass "$SENHA" -alias vm
+            SENHA_APK="$SENHA"
+            echo "persistent=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Signing secrets are missing; generating a temporary key for this APK artifact."
+            SENHA_APK="$(openssl rand -hex 32)"
+            keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/vm.jks" -storetype JKS \
+              -storepass "$SENHA_APK" -keypass "$SENHA_APK" -alias vm \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=VM Mobile"
+            echo "persistent=false" >> "$GITHUB_OUTPUT"
+          fi
+          SENHA="$SENHA_APK"
           ./gradlew assembleRelease \
             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/vm.jks" \
             -Pandroid.injected.signing.store.password="$SENHA" \
@@ -45,7 +57,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: VM-apk, path: VM.apk }
       - name: Publicar o Release
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' && steps.signing.outputs.persistent == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" VM.apk --title "VM $GITHUB_REF_NAME" --generate-notes
