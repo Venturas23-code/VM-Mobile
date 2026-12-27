@@ -17,6 +17,11 @@ jobs:
           cd base/mobile
           npm install
           npm run android
+          
+      - name: Usar espelho do Maven Central
+        run: |
+          find . -name '*.gradle' -exec sed -i "s#mavenCentral()#maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }#g" {} +
+        working-directory: base/mobile
       - name: Gerar o APK
         run: ./gradlew assembleDebug
         working-directory: base/mobile/android
