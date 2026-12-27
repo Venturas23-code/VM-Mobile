@@ -1,5 +1,5 @@
 /* ===== layout de celular ===== */
-.Entrar, .Extras input[type=range], .Vinil, .Manutencao { display: none; }
+.Entrar, .Extras input[type=range], .Vinil { display: none; }
 body { -webkit-tap-highlight-color: transparent; }
 .Tela { padding: calc(.75rem + env(safe-area-inset-top)) 1rem 19rem; }
 .Topo { display: block; padding: 0; border: 0; }
@@ -30,3 +30,6 @@ body { -webkit-tap-highlight-color: transparent; }
 .PainelFormato .Janela { position: fixed; left: 8px; right: 8px; bottom: 5rem; width: auto; max-height: 60vh; }
 .PainelFormato fieldset button { min-height: 40px; padding: 4px 16px; }
 .Visualizer { height: 40px; }
+.Manutencao { margin-top: .75rem; }
+.Manutencao span { flex-basis: 100%; }
+.Manutencao button { min-height: 40px; padding: .4rem .9rem; }
